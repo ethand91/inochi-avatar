@@ -35,7 +35,7 @@ export class InochiAvatar {
         this.options = {
             autoPlay: true,
             defaultMode: 'random',
-            enableMouseTracking: true,
+            enableMouseTracking: false,
             showFPS: false,
             onLoad: null,
             onError: null,
