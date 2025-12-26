@@ -46,10 +46,10 @@
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yourusername/inochi-avatar.git"
+    "url": "https://github.com/ethand91/inochi-avatar"
   },
   "bugs": {
-    "url": "https://github.com/yourusername/inochi-avatar/issues"
+    "url": "https://github.com/ethand91/inochi-avatar/issues"
   },
   "devDependencies": {},
   "peerDependencies": {},
