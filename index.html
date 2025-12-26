@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inochi2D Fox Girl Demo</title>
+
+    <!-- Trunk will inject the WASM module here -->
+    <link data-trunk rel="rust" data-wasm-opt="z" data-reference-types>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            margin-bottom: 10px;
+        }
+
+        .canvas-wrapper {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            background: #2a2a3e;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            max-width: 800px;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 16px 24px;
+            border-radius: 8px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .info p {
+            margin: 4px 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        #loading {
+            font-size: 1.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .param-list {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 16px;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+            font-size: 12px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .param-list h3 {
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .param-list code {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin: 2px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">Loading Inochi2D Runtime...</div>
+
+    <div class="container hidden" id="app">
+        <h1>🦊 Inochi2D Fox Girl</h1>
+
+        <div class="canvas-wrapper">
+            <canvas id="inochi-canvas" width="1280" height="720"></canvas>
+        </div>
+
+        <div class="controls">
+            <button id="btn-random-anim">Random Animation</button>
+            <button id="btn-idle">Idle Pose</button>
+            <button id="btn-zoom-in">Zoom In</button>
+            <button id="btn-zoom-out">Zoom Out</button>
+            <button id="btn-reset">Reset Camera</button>
+        </div>
+
+        <div class="info">
+            <p><strong>Model:</strong> <span id="model-name">Loading...</span></p>
+            <p><strong>Artist:</strong> <span id="model-artist">Loading...</span></p>
+            <p><strong>FPS:</strong> <span id="fps">0</span></p>
+        </div>
+
+        <div class="param-list">
+            <h3>Available Parameters:</h3>
+            <div id="param-list-content">Loading...</div>
+        </div>
+    </div>
+
+    <script type="module">
+        import init, { InoxModel } from './inochi_fox_demo.js';
+
+        let model = null;
+        let animationMode = 'random';
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let fpsTime = 0;
+
+        // Random animation state
+        let headYaw = 0;
+        let headPitch = 0;
+        let eyeBlink = 0;
+        let blinkTimer = 0;
+        let nextBlinkTime = 2 + Math.random() * 3; // Random interval 2-5 seconds
+        let doubleBlink = false;
+        let targetYaw = 0;
+        let targetPitch = 0;
+
+        // Helper functions for safe parameter setting
+        const tryParam = (name, value) => {
+            if (!model || isNaN(value) || !isFinite(value)) return false;
+            try {
+                model.set_parameter(name, value);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        };
+
+        const tryParam2d = (name, x, y) => {
+            if (!model || isNaN(x) || !isFinite(x) || isNaN(y) || !isFinite(y)) return false;
+            try {
+                model.set_parameter_2d(name, x, y);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        };
+
+        async function main() {
+            try {
+                // Initialize WASM module
+                console.log('Initializing WASM module...');
+                await init();
+                console.log('WASM initialized!');
+
+                // Load model file
+                console.log('Fetching fox_girl.inp...');
+                const response = await fetch('model/fox_girl.inp');
+                if (!response.ok) {
+                    throw new Error(`Failed to load model: ${response.status} ${response.statusText}`);
+                }
+                const modelBytes = new Uint8Array(await response.arrayBuffer());
+                console.log(`Model loaded: ${modelBytes.length} bytes`);
+
+                // Create model instance
+                console.log('Creating InoxModel...');
+                const canvas = document.getElementById('inochi-canvas');
+                console.log('Canvas size:', canvas.width, 'x', canvas.height);
+                console.log('Canvas client size:', canvas.clientWidth, 'x', canvas.clientHeight);
+
+                model = new InoxModel(modelBytes, 'inochi-canvas');
+                console.log('Model created!');
+
+                // Test draw immediately
+                console.log('Testing immediate draw...');
+                model.begin_frame();
+                model.end_frame(0);
+                model.draw();
+                console.log('✅ Test draw complete');
+
+                // Update UI with model info
+                document.getElementById('model-name').textContent = model.get_name();
+                document.getElementById('model-artist').textContent = model.get_author();
+
+                // Get and display parameters
+                const params = model.get_parameter_names();
+                console.log('Available parameters:', params);
+                const paramListEl = document.getElementById('param-list-content');
+                if (params.length > 0) {
+                    paramListEl.innerHTML = params.map(p => `<code>${p}</code>`).join(' ');
+                } else {
+                    paramListEl.innerHTML = '<small>Parameter introspection not available - try common names like "Head:: Yaw-Pitch", "Eye::Blink"</small>';
+                }
+
+                // Hide loading, show app
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('app').classList.remove('hidden');
+
+                // Setup controls
+                setupControls();
+
+                // Start render loop
+                console.log('Starting render loop...');
+                requestAnimationFrame(animate);
+
+            } catch (error) {
+                console.error('Fatal error:', error);
+                document.getElementById('loading').textContent = `Error: ${error.message}`;
+            }
+        }
+
+        function setupControls() {
+            document.getElementById('btn-random-anim').addEventListener('click', () => {
+                animationMode = 'random';
+                console.log('Animation mode: random');
+            });
+
+            document.getElementById('btn-idle').addEventListener('click', () => {
+                animationMode = 'idle';
+                console.log('Animation mode: idle');
+            });
+
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                model.set_camera_scale(0.25);
+            });
+
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                model.set_camera_scale(0.1);
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                model.set_camera_scale(0.15);
+                model.set_camera_position(0, 0);
+            });
+
+            // Mouse interaction for head tracking
+            const canvas = document.getElementById('inochi-canvas');
+            canvas.addEventListener('mousemove', (e) => {
+                if (animationMode === 'idle') {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+                    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+
+                    targetYaw = x * 0.8;
+                    targetPitch = -y * 0.6;
+                }
+            });
+        }
+
+        function updateRandomAnimation(deltaTime) {
+            const time = performance.now() / 1000;
+
+            // 🦊 Expressive eye movement patterns
+            if (Math.random() < 0.015) {
+                const pattern = Math.random();
+                if (pattern < 0.25) {
+                    // Quick glance to side
+                    targetYaw = (Math.random() - 0.5) * 1.4;
+                    targetPitch = (Math.random() - 0.5) * 0.6;
+                } else if (pattern < 0.5) {
+                    // Look around curiously
+                    targetYaw = Math.sin(time * 0.4) * 0.9;
+                    targetPitch = Math.cos(time * 0.3) * 0.4;
+                } else if (pattern < 0.75) {
+                    // Cute tilt
+                    targetYaw = (Math.random() - 0.5) * 0.5;
+                    targetPitch = (Math.random() < 0.5 ? 0.3 : -0.3);
+                } else {
+                    // Return near center
+                    targetYaw = (Math.random() - 0.5) * 0.2;
+                    targetPitch = (Math.random() - 0.5) * 0.15;
+                }
+            }
+
+            // Smooth eye tracking
+            headYaw += (targetYaw - headYaw) * deltaTime * 2.8;
+            headPitch += (targetPitch - headPitch) * deltaTime * 2.8;
+
+            // Human-like blinking
+            blinkTimer += deltaTime;
+            if (blinkTimer >= nextBlinkTime) {
+                eyeBlink = 1.0;
+                blinkTimer = 0;
+
+                // 20% chance of double blink
+                if (Math.random() < 0.2) {
+                    doubleBlink = true;
+                    nextBlinkTime = 0.15; // Quick second blink
+                } else {
+                    doubleBlink = false;
+                    nextBlinkTime = 2 + Math.random() * 4; // Next blink in 2-6 seconds
+                }
+            }
+
+            // Fast blink speed (completes in ~150ms)
+            eyeBlink = Math.max(0, eyeBlink - deltaTime * 15);
+
+            // Breathing cycle
+            const breathCycle = Math.sin(time * 0.6) * 0.5 + 0.5;
+
+            // Body roll (subtle sway)
+            const bodyRoll = Math.sin(time * 0.4) * 0.15;
+
+            // Tail wagging! 🦊
+            const tailX = Math.sin(time * 1.2) * 0.6;
+            const tailY = Math.cos(time * 1.8) * 0.4;
+
+            // Mouth animation (talking/breathing) - MAXIMUM movements!
+            const mouthShape = Math.sin(time * 2) * 0.5 + 0.5; // 0 to 1.0 range
+            const mouthWidth = Math.sin(time * 1.5) * 0.5 + 0.5; // 0 to 1.0 range - BIG MOUTH!
+
+            // Arm movement (gentle sway)
+            const armLeftX = Math.sin(time * 0.5) * 0.3;
+            const armLeftY = Math.cos(time * 0.7) * 0.2;
+            const armRightX = Math.cos(time * 0.5) * 0.3;
+            const armRightY = Math.sin(time * 0.7) * 0.2;
+
+            // Body X movement (gentle lateral sway)
+            const bodyX = Math.sin(time * 0.3) * 0.1;
+
+            // Add parameters gradually to find the breaking point
+            tryParam2d('Head:: Yaw-Pitch', headYaw, headPitch);
+            tryParam('Eye:: Right:: Blink', eyeBlink);
+            tryParam('Eye:: Left:: Blink', eyeBlink);
+            // tryParam2d('Eye:: Right:: Move', headYaw * 0.6, headPitch * 0.6);
+            // tryParam2d('Eye:: Left:: Move', headYaw * 0.6, headPitch * 0.6);
+
+            // MOUTH - for talking!
+            tryParam('Mouth:: Shape', mouthShape);
+            tryParam('Mouth:: Width', mouthWidth);
+            // tryParam('Body:: Roll', bodyRoll);
+            // tryParam('Body:: X:: Move', bodyX);
+            // tryParam('Breath', breathCycle);
+            // tryParam2d('Tail:: Move', tailX, tailY);
+            // tryParam2d('Arm:: Left:: Move', armLeftX, armLeftY);
+            // tryParam2d('Arm:: Right:: Move', armRightX, armRightY);
+        }
+
+        function updateIdleAnimation(deltaTime) {
+            const time = performance.now() / 1000;
+
+            // Smooth mouse tracking for eyes
+            headYaw += (targetYaw * 0.7 - headYaw) * deltaTime * 6;
+            headPitch += (targetPitch * 0.7 - headPitch) * deltaTime * 6;
+
+            // Same human-like blinking in idle mode
+            blinkTimer += deltaTime;
+            if (blinkTimer >= nextBlinkTime) {
+                eyeBlink = 1.0;
+                blinkTimer = 0;
+                if (Math.random() < 0.2) {
+                    doubleBlink = true;
+                    nextBlinkTime = 0.15;
+                } else {
+                    doubleBlink = false;
+                    nextBlinkTime = 2.5 + Math.random() * 3.5;
+                }
+            }
+            eyeBlink = Math.max(0, eyeBlink - deltaTime * 15);
+
+            // Gentle breathing
+            const breathCycle = Math.sin(time * 0.5) * 0.5 + 0.5;
+
+            // Subtle body movement
+            const bodyRoll = Math.sin(time * 0.3) * 0.08;
+            const bodyX = Math.sin(time * 0.25) * 0.05;
+
+            // Gentle tail sway
+            const tailX = Math.sin(time * 0.8) * 0.3;
+            const tailY = Math.cos(time * 1.2) * 0.2;
+
+            // Subtle mouth (less than random mode)
+            const mouthShape = Math.sin(time * 1.5) * 0.25 + 0.25; // 0 to 0.5
+            const mouthWidth = Math.sin(time * 1.2) * 0.15 + 0.15; // 0 to 0.3
+
+            // Very subtle arm movement
+            const armLeftX = Math.sin(time * 0.4) * 0.15;
+            const armLeftY = Math.cos(time * 0.5) * 0.1;
+            const armRightX = Math.cos(time * 0.4) * 0.15;
+            const armRightY = Math.sin(time * 0.5) * 0.1;
+
+            // Safe subset for idle mode
+            tryParam2d('Head:: Yaw-Pitch', headYaw, headPitch);
+            tryParam('Eye:: Right:: Blink', eyeBlink);
+            tryParam('Eye:: Left:: Blink', eyeBlink);
+
+            // Add subtle talking in idle mode
+            tryParam('Mouth:: Shape', mouthShape);
+            tryParam('Mouth:: Width', mouthWidth);
+        }
+
+        function animate(currentTime) {
+            if (!model) return;
+
+            // Calculate delta time
+            const deltaTime = Math.min((currentTime - lastTime) / 1000, 0.1); // Cap at 100ms
+            lastTime = currentTime;
+
+            // Update FPS counter
+            frameCount++;
+            fpsTime += deltaTime;
+            if (fpsTime >= 1.0) {
+                document.getElementById('fps').textContent = Math.round(frameCount / fpsTime);
+                frameCount = 0;
+                fpsTime = 0;
+            }
+
+            // Render frame - IMPORTANT: begin_frame BEFORE setting parameters!
+            model.begin_frame();
+
+            // Update animation based on mode (sets parameters)
+            if (animationMode === 'random') {
+                updateRandomAnimation(deltaTime);
+            } else {
+                updateIdleAnimation(deltaTime);
+            }
+
+            model.end_frame(deltaTime);
+            model.draw();
+
+            // Debug first frame
+            if (!window.firstFrameLogged) {
+                console.log('🎨 First frame rendered');
+                window.firstFrameLogged = true;
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start the app
+        main().catch(console.error);
+    </script>
+</body>
+</html>

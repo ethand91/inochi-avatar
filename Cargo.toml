@@ -1,0 +1,54 @@
+[package]
+name = "inochi-fox-demo"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+# [[bin]]
+# name = "inspect"
+# path = "src/bin/inspect.rs"
+
+[dependencies]
+# Inox2D core libraries
+inox2d = { git = "https://github.com/Inochi2D/inox2d.git" }
+inox2d-opengl = { git = "https://github.com/Inochi2D/inox2d.git" }
+
+# WebAssembly bindings
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+
+# WebGL via glow
+glow = "0.14"
+
+# Math
+glam = "0.29"
+
+# Error handling for WASM
+console_error_panic_hook = "0.1"
+
+# Logging
+tracing = "0.1"
+tracing-wasm = "0.2"
+
+# HTTP requests for loading models
+reqwest = { version = "0.12", default-features = false }
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+    "Window",
+    "Document",
+    "HtmlCanvasElement",
+    "WebGl2RenderingContext",
+    "Performance",
+    "console",
+]
+
+[profile.release]
+opt-level = "z"       # Optimize for size
+lto = true            # Enable link-time optimization
+codegen-units = 1     # Reduce code size
+panic = "abort"       # Smaller binary

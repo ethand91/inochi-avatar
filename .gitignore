@@ -1,0 +1,72 @@
+# Build artifacts
+/dist/
+/target/
+*.wasm
+pkg/
+
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Rust
+Cargo.lock
+**/*.rs.bk
+*.pdb
+
+# System files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Testing
+coverage/
+.nyc_output/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Model files (optional - uncomment if you don't want to commit large models)
+# *.inp
+# *.inx
+# model/
+
+# Backup files
+*.backup
+*.bak
+
+# Model files - users provide their own
+*.inp
+*.inx
+model/
+example-models/

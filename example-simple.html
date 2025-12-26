@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Inochi2D Example</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            color: white;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .canvas-wrapper {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            background: #2a2a3e;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 16px 24px;
+            border-radius: 8px;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        code {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🦊 Simple Inochi2D Example</h1>
+
+    <div class="canvas-wrapper">
+        <canvas id="avatar-canvas" width="1280" height="720"></canvas>
+    </div>
+
+    <div class="controls">
+        <button id="btn-random">Random Animation</button>
+        <button id="btn-idle">Idle Mode (Mouse Tracking)</button>
+        <button id="btn-stop">Stop</button>
+        <button id="btn-zoom-in">Zoom In</button>
+        <button id="btn-zoom-out">Zoom Out</button>
+    </div>
+
+    <div class="info">
+        <p><strong>Usage:</strong> Just 3 lines of code!</p>
+        <p>
+            <code>const avatar = new InochiAvatar('canvas-id', 'model.inp');</code><br>
+            <code>await avatar.load();</code><br>
+            <code>avatar.play('random');</code>
+        </p>
+    </div>
+
+    <script type="module">
+        import { InochiAvatar } from './inochi-avatar.js';
+
+        let avatar = null;
+
+        async function main() {
+            try {
+                // Create avatar with options
+                avatar = new InochiAvatar('avatar-canvas', 'model/fox_girl.inp', {
+                    autoPlay: true,           // Start animating automatically
+                    defaultMode: 'random',    // Use random animation
+                    enableMouseTracking: true, // Enable mouse tracking in idle mode
+                    showFPS: false,           // Show FPS in console
+                    onLoad: (av) => {
+                        console.log('✅ Avatar loaded!');
+                        console.log('Model:', av.getInfo());
+                    },
+                    onError: (err) => {
+                        console.error('❌ Failed to load:', err);
+                        alert('Failed to load avatar: ' + err.message);
+                    }
+                });
+
+                // Load the avatar
+                await avatar.load();
+
+                // Setup controls
+                setupControls();
+
+            } catch (error) {
+                console.error('Fatal error:', error);
+                alert('Failed to initialize: ' + error.message);
+            }
+        }
+
+        function setupControls() {
+            document.getElementById('btn-random').addEventListener('click', () => {
+                avatar.play('random');
+                console.log('Mode: Random animation');
+            });
+
+            document.getElementById('btn-idle').addEventListener('click', () => {
+                avatar.play('idle');
+                console.log('Mode: Idle (move your mouse over the canvas!)');
+            });
+
+            document.getElementById('btn-stop').addEventListener('click', () => {
+                avatar.stop();
+                console.log('Animation stopped');
+            });
+
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                avatar.setCameraZoom(0.25);
+            });
+
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                avatar.setCameraZoom(0.1);
+            });
+        }
+
+        // Start the app
+        main();
+    </script>
+</body>
+</html>

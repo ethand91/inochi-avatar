@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Inochi2D Example - Custom Animations</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            min-height: 100vh;
+            color: white;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+
+        .canvas-wrapper {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            background: #2a2a3e;
+        }
+
+        .controls {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            max-width: 800px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .value {
+            display: inline-block;
+            min-width: 50px;
+            text-align: right;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 Advanced Custom Animations</h1>
+
+    <div class="canvas-wrapper">
+        <canvas id="avatar-canvas" width="1280" height="720"></canvas>
+    </div>
+
+    <div class="controls">
+        <h3>Manual Parameter Control</h3>
+
+        <div class="control-group">
+            <label>Head Yaw: <span class="value" id="val-yaw">0.00</span></label>
+            <input type="range" id="slider-yaw" min="-1" max="1" step="0.01" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>Head Pitch: <span class="value" id="val-pitch">0.00</span></label>
+            <input type="range" id="slider-pitch" min="-1" max="1" step="0.01" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>Mouth Open: <span class="value" id="val-mouth">0.00</span></label>
+            <input type="range" id="slider-mouth" min="0" max="1" step="0.01" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>Eye Blink: <span class="value" id="val-blink">0.00</span></label>
+            <input type="range" id="slider-blink" min="0" max="1" step="0.01" value="0">
+        </div>
+
+        <div style="margin-top: 20px;">
+            <button id="btn-preset-random">Random Animation</button>
+            <button id="btn-preset-custom">Custom Mode</button>
+            <button id="btn-preset-idle">Idle Mode</button>
+            <button id="btn-trigger-blink">Trigger Blink</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { InochiAvatar } from './inochi-avatar.js';
+
+        let avatar = null;
+        let manualControl = false;
+
+        async function main() {
+            // Create avatar
+            avatar = new InochiAvatar('avatar-canvas', 'model/fox_girl.inp', {
+                autoPlay: false, // We'll start it manually
+                enableMouseTracking: true,
+            });
+
+            // Custom animation callback
+            avatar.onCustomAnimate = customAnimationCallback;
+
+            await avatar.load();
+
+            // Start in custom mode
+            avatar.play('custom');
+            manualControl = true;
+
+            setupControls();
+        }
+
+        // Custom animation callback - called every frame in 'custom' mode
+        function customAnimationCallback(deltaTime, state) {
+            if (manualControl) {
+                // Use slider values
+                const headYaw = parseFloat(document.getElementById('slider-yaw').value);
+                const headPitch = parseFloat(document.getElementById('slider-pitch').value);
+                const mouthOpen = parseFloat(document.getElementById('slider-mouth').value);
+                const eyeBlink = parseFloat(document.getElementById('slider-blink').value);
+
+                // Set parameters directly
+                avatar.setParameter2D('Head:: Yaw-Pitch', headYaw, headPitch);
+                avatar.setParameter('Mouth:: Shape', mouthOpen);
+                avatar.setParameter('Mouth:: Width', mouthOpen);
+                avatar.setParameter('Eye:: Right:: Blink', eyeBlink);
+                avatar.setParameter('Eye:: Left:: Blink', eyeBlink);
+            } else {
+                // Custom procedural animation
+                const time = performance.now() / 1000;
+
+                // Bouncy head movement
+                const headYaw = Math.sin(time * 1.5) * 0.5;
+                const headPitch = Math.cos(time * 2) * 0.3;
+
+                // Periodic mouth opening (like talking)
+                const mouthOpen = Math.abs(Math.sin(time * 3)) * 0.8;
+
+                avatar.setParameter2D('Head:: Yaw-Pitch', headYaw, headPitch);
+                avatar.setParameter('Mouth:: Shape', mouthOpen);
+                avatar.setParameter('Mouth:: Width', mouthOpen * 0.7);
+
+                // Auto-blink
+                if (Math.random() < 0.01) {
+                    state.eyeBlink = 1.0;
+                }
+                state.eyeBlink = Math.max(0, state.eyeBlink - deltaTime * 15);
+
+                avatar.setParameter('Eye:: Right:: Blink', state.eyeBlink);
+                avatar.setParameter('Eye:: Left:: Blink', state.eyeBlink);
+            }
+        }
+
+        function setupControls() {
+            // Update value displays
+            const updateDisplay = (sliderId, displayId) => {
+                const slider = document.getElementById(sliderId);
+                const display = document.getElementById(displayId);
+                slider.addEventListener('input', (e) => {
+                    display.textContent = parseFloat(e.target.value).toFixed(2);
+                });
+            };
+
+            updateDisplay('slider-yaw', 'val-yaw');
+            updateDisplay('slider-pitch', 'val-pitch');
+            updateDisplay('slider-mouth', 'val-mouth');
+            updateDisplay('slider-blink', 'val-blink');
+
+            // Preset buttons
+            document.getElementById('btn-preset-random').addEventListener('click', () => {
+                manualControl = false;
+                avatar.play('random');
+            });
+
+            document.getElementById('btn-preset-custom').addEventListener('click', () => {
+                manualControl = true;
+                avatar.play('custom');
+            });
+
+            document.getElementById('btn-preset-idle').addEventListener('click', () => {
+                manualControl = false;
+                avatar.play('idle');
+            });
+
+            document.getElementById('btn-trigger-blink').addEventListener('click', () => {
+                document.getElementById('slider-blink').value = 1;
+                document.getElementById('val-blink').textContent = '1.00';
+
+                // Auto-reset after 150ms
+                setTimeout(() => {
+                    document.getElementById('slider-blink').value = 0;
+                    document.getElementById('val-blink').textContent = '0.00';
+                }, 150);
+            });
+        }
+
+        main();
+    </script>
+</body>
+</html>
