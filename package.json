@@ -1,6 +1,6 @@
 {
   "name": "inochi-avatar",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Simple, drop-in library for animating Inochi2D models in the browser",
   "main": "dist/inochi-avatar.js",
   "module": "dist/inochi-avatar.js",
