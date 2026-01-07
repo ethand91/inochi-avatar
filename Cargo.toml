@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 # path = "src/bin/inspect.rs"
 
 [dependencies]
-# Inox2D core libraries
+# Inox2D core libraries - LATEST from main
 inox2d = { git = "https://github.com/Inochi2D/inox2d.git" }
 inox2d-opengl = { git = "https://github.com/Inochi2D/inox2d.git" }
 

@@ -41,9 +41,9 @@ impl InoxModel {
             .dyn_into::<web_sys::HtmlCanvasElement>()?;
 
         // Request WebGL2 with stencil buffer (CRITICAL for masking to work)
+        // ONLY stencil - matching official inox2d example!
         let context_options = js_sys::Object::new();
         js_sys::Reflect::set(&context_options, &"stencil".into(), &true.into())?;
-        js_sys::Reflect::set(&context_options, &"antialias".into(), &true.into())?;
 
         let gl = canvas
             .get_context_with_context_options("webgl2", &context_options)?
@@ -125,6 +125,8 @@ impl InoxModel {
 
     /// Begin a new frame (prepares puppet for parameter updates)
     pub fn begin_frame(&mut self) {
+        // Clear BEFORE begin_frame - matching official example!
+        self.renderer.clear();
         self.puppet.begin_frame();
     }
 
@@ -138,7 +140,7 @@ impl InoxModel {
 
     /// Render the puppet to the canvas
     pub fn draw(&self) {
-        self.renderer.clear();
+        // Don't clear here - we do it in begin_frame() now!
         self.renderer.on_begin_draw(&self.puppet);
         self.renderer.draw(&self.puppet);
         self.renderer.on_end_draw(&self.puppet);

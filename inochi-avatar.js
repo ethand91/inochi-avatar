@@ -51,20 +51,47 @@ export class InochiAvatar {
      */
     async load(wasmPath = './inochi_fox_demo.js') {
         try {
+            console.log('[AVATAR] Loading from:', wasmPath);
+
             // Import WASM module
             const module = await import(wasmPath);
+            console.log('[AVATAR] Module imported, initializing WASM...');
             await module.default(); // Initialize WASM
             this.wasmModule = module;
+            console.log('[AVATAR] WASM initialized');
 
             // Load model file
+            console.log('[AVATAR] Fetching model from:', this.modelPath);
             const response = await fetch(this.modelPath);
             if (!response.ok) {
                 throw new Error(`Failed to load model: ${response.status} ${response.statusText}`);
             }
             const modelBytes = new Uint8Array(await response.arrayBuffer());
+            console.log('[AVATAR] Model fetched:', modelBytes.length, 'bytes');
 
             // Create model instance
+            console.log('[AVATAR] Creating InoxModel with canvas:', this.canvasId);
+
+            // Check canvas before model creation
+            const canvas = document.getElementById(this.canvasId);
+            console.log('[AVATAR] Canvas before InoxModel:', canvas.width, 'x', canvas.height);
+            console.log('[AVATAR] Canvas client size:', canvas.clientWidth, 'x', canvas.clientHeight);
+            console.log('[AVATAR] Canvas in DOM:', document.body.contains(canvas));
+            console.log('[AVATAR] Canvas display style:', window.getComputedStyle(canvas).display);
+
             this.model = new module.InoxModel(modelBytes, this.canvasId);
+            console.log('[AVATAR] InoxModel created successfully');
+
+            // Check WebGL state after creation
+            const gl = canvas.getContext('webgl2');
+            if (gl) {
+                const viewport = gl.getParameter(gl.VIEWPORT);
+                const clearColor = gl.getParameter(gl.COLOR_CLEAR_VALUE);
+                console.log('[AVATAR] WebGL viewport after creation:', viewport);
+                console.log('[AVATAR] WebGL clear color after creation:', clearColor);
+            } else {
+                console.warn('[AVATAR] Could not get WebGL2 context for diagnostics');
+            }
 
             // Setup mouse tracking if enabled
             if (this.options.enableMouseTracking) {
@@ -78,11 +105,13 @@ export class InochiAvatar {
 
             // Auto-play if enabled
             if (this.options.autoPlay) {
+                console.log('[AVATAR] Auto-play enabled, starting mode:', this.options.defaultMode);
                 this.play(this.options.defaultMode);
             }
 
             return this;
         } catch (error) {
+            console.error('[AVATAR] Load error:', error);
             if (this.options.onError) {
                 this.options.onError(error);
             } else {
@@ -97,6 +126,7 @@ export class InochiAvatar {
      * @param {string} mode - 'random', 'idle', or 'custom'
      */
     play(mode = 'random') {
+        console.log('[AVATAR] play() called with mode:', mode, 'model exists:', !!this.model);
         if (!this.model) {
             throw new Error('Model not loaded. Call load() first.');
         }
@@ -230,6 +260,10 @@ export class InochiAvatar {
 
         // Render frame with error handling
         try {
+            if (!window._firstFrameLogged) {
+                console.log('[AVATAR] First frame - mode:', this.animationMode, 'model:', !!this.model);
+            }
+
             this.model.begin_frame();
 
             // Update animation based on mode
@@ -250,8 +284,14 @@ export class InochiAvatar {
 
             this.model.end_frame(deltaTime);
             this.model.draw();
+
+            if (!window._firstFrameLogged) {
+                console.log('[AVATAR] First frame complete - draw() executed');
+                window._firstFrameLogged = true;
+            }
         } catch (error) {
-            console.error('Animation error:', error);
+            console.error('[AVATAR] Animation error:', error);
+            console.error('[AVATAR] Stack:', error.stack);
             // Don't stop animation, just skip this frame
         }
 
